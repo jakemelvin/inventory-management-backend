@@ -1,0 +1,34 @@
+package com.loic.gestiondestock.controller.api;
+
+import com.loic.gestiondestock.dto.RolesRequestDto;
+import com.loic.gestiondestock.dto.RolesResponseDto;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+import static com.loic.gestiondestock.utils.Constants.APP_ROOT;
+
+@RequestMapping(APP_ROOT + "/roles")
+public interface RolesApi {
+
+    @Operation(summary = "Créer un nouveau rôle")
+    @PostMapping(value = "/create", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<RolesResponseDto> save(@RequestBody RolesRequestDto rolesDto);
+
+    @GetMapping(value = "/{idRole}", produces = MediaType.APPLICATION_JSON_VALUE)
+    RolesResponseDto findById(@PathVariable("idRole") Integer id);
+
+    @GetMapping(value = "/showAll", produces = MediaType.APPLICATION_JSON_VALUE)
+    List<RolesResponseDto> findAll();
+
+    @DeleteMapping(value = "/delete/{idRole}")
+    void delete(@PathVariable("idRole") Integer id);
+
+    @Operation(summary = "Mettre à jour un rôle existant")
+    @PutMapping(value = "/update/{idRole}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<RolesResponseDto> update(@PathVariable("idRole") Integer idRole, @RequestBody RolesRequestDto rolesDto);
+}

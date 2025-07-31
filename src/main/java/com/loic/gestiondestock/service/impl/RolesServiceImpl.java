@@ -1,0 +1,147 @@
+package com.loic.gestiondestock.service.impl;
+
+import com.loic.gestiondestock.dto.RolesRequestDto;
+import com.loic.gestiondestock.dto.RolesResponseDto;
+import com.loic.gestiondestock.exception.EntityNotFoundException;
+import com.loic.gestiondestock.exception.ErrorCodes;
+import com.loic.gestiondestock.exception.InvalidEntityException;
+import com.loic.gestiondestock.model.Roles;
+import com.loic.gestiondestock.repository.RolesRepository;
+import com.loic.gestiondestock.service.RolesService;
+import com.loic.gestiondestock.validator.RolesValidator;
+import io.micrometer.common.util.StringUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@Slf4j
+public class RolesServiceImpl implements RolesService {
+
+    private final RolesRepository rolesRepository;
+
+    @Autowired
+    public RolesServiceImpl(RolesRepository rolesRepository) {
+        this.rolesRepository = rolesRepository;
+    }
+
+    @Override
+    @Transactional
+    public RolesResponseDto save(RolesRequestDto dto) {
+        if (dto == null) {
+            log.error("Roles is null");
+            throw new InvalidEntityException(
+                    "Le rôle ne peut pas être null",
+                    ErrorCodes.ROLES_NOT_VALID,
+                    Collections.emptyList()
+            );
+        }
+        // 1. Validation métier
+        List<String> errors = RolesValidator.validate(dto);
+        if (!errors.isEmpty()) {
+            log.error("Roles is not valid: {}", dto);
+            throw new InvalidEntityException(
+                    "Le rôle n'est pas valide",
+                    ErrorCodes.ROLES_NOT_VALID,
+                    errors
+            );
+        }
+        // 2. Unicité du roleName
+        if (StringUtils.isNotBlank(dto.getRoleName())) {
+            rolesRepository.findByRoleName(dto.getRoleName().trim())
+                    .ifPresent(existing -> {
+                        throw new InvalidEntityException(
+                                "Un rôle avec ce nom existe déjà",
+                                ErrorCodes.ROLES_NOT_VALID,
+                                List.of("Doublon de roleName : " + dto.getRoleName())
+                        );
+                    });
+        }
+        // 3. Persistance de l'entité Roles
+        Roles entity = RolesRequestDto.toEntity(dto);
+        Roles saved = rolesRepository.save(entity);
+        // 4. Retour du DTO reconstruit
+        return RolesResponseDto.fromEntity(saved);
+    }
+
+    @Override
+    public RolesResponseDto findById(Integer id) {
+        if (id == null) {
+            log.error("Roles ID is null");
+            return null;
+        }
+        return rolesRepository.findById(id)
+                .map(RolesResponseDto::fromEntity)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Aucun rôle avec l'ID " + id + " n'a été trouvé dans la BDD",
+                        ErrorCodes.ROLES_NOT_FOUND
+                ));
+    }
+
+    @Override
+    public RolesResponseDto findByRoleName(String roleName) {
+        if (StringUtils.isBlank(roleName)) {
+            log.error("RoleName is null or blank");
+            return null;
+        }
+        return rolesRepository.findByRoleName(roleName)
+                .map(RolesResponseDto::fromEntity)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Aucun rôle avec le nom \"" + roleName + "\" n'a été trouvé dans la BDD",
+                        ErrorCodes.ROLES_NOT_FOUND
+                ));
+    }
+
+    @Override
+    public List<RolesResponseDto> findAll() {
+        return rolesRepository.findAll().stream()
+                .map(RolesResponseDto::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void delete(Integer id) {
+        if (id == null) {
+            log.error("Roles ID is null");
+            return;
+        }
+        rolesRepository.deleteById(id);
+    }
+
+    @Override
+    public RolesResponseDto update(Integer id, RolesRequestDto dto) {
+        if (dto == null || id == null) {
+            log.error("Roles or Roles ID is null");
+            throw new InvalidEntityException(
+                    "Le rôle ou son ID ne peut pas être null",
+                    ErrorCodes.ROLES_NOT_VALID,
+                    Collections.emptyList()
+            );
+        }
+        List<String> errors = RolesValidator.validate(dto);
+        if (!errors.isEmpty()) {
+            log.error("Roles is not valid: {}", dto);
+            throw new InvalidEntityException(
+                    "Le rôle n'est pas valide",
+                    ErrorCodes.ROLES_NOT_VALID,
+                    errors
+            );
+        }
+        Roles existing = rolesRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Aucun rôle avec l'ID " + id + " n'a été trouvé dans la BDD",
+                        ErrorCodes.ROLES_NOT_FOUND
+                ));
+        Roles toSave = RolesRequestDto.toEntity(dto);
+        toSave.setId(existing.getId());
+        Roles saved = rolesRepository.save(toSave);
+        return RolesResponseDto.fromEntity(saved);
+    }
+}
+
+
