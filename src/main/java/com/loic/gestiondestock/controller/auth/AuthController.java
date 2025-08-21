@@ -3,7 +3,7 @@ package com.loic.gestiondestock.controller.auth;
 import com.loic.gestiondestock.dto.AuthResponseDto;
 import com.loic.gestiondestock.dto.LoginRequestDto;
 import com.loic.gestiondestock.dto.RegisterRequestDto;
-import com.loic.gestiondestock.service.security.AuthService;
+import com.loic.gestiondestock.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -26,4 +26,4 @@ public class AuthController {
         AuthResponseDto response = authService.login(request);
         return ResponseEntity.ok(response);
     }
-} 
+}
