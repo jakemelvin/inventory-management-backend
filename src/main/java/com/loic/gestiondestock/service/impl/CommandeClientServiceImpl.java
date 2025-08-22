@@ -57,6 +57,7 @@ public class CommandeClientServiceImpl implements CommandeClientService {
                     Collections.emptyList()
             );
         }
+
         List<String> errors = CommandeClientValidator.validate(dto);
         if (!errors.isEmpty()) {
             log.error("CommandeClient not valid: {}", dto);
@@ -66,12 +67,23 @@ public class CommandeClientServiceImpl implements CommandeClientService {
                     errors
             );
         }
-        if (dto.getClientId() == null || clientRepository.findById(dto.getClientId()).isEmpty()) {
-            throw new EntityNotFoundException("Aucun client avec l'ID " + dto.getClientId() + " n'a été trouvé dans la BDD");
-        }
-        CommandeClient savedCommandeClient = commandeClientRepository.save(CommandeClientRequestDto.toEntity(dto));
+
+        // Vérification de l'existence du client
+        Client client = clientRepository.findById(dto.getClientId())
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Aucun client avec l'ID " + dto.getClientId() + " n'a été trouvé dans la BDD"
+                ));
+
+        // Conversion du DTO en entité et association du client
+        CommandeClient commandeClient = CommandeClientRequestDto.toEntity(dto);
+        commandeClient.setClient(client);
+
+        // Sauvegarde
+        CommandeClient savedCommandeClient = commandeClientRepository.save(commandeClient);
+
         return CommandeClientResponseDto.fromEntity(savedCommandeClient);
     }
+
 
     @Override
     public CommandeClientResponseDto findById(Integer id) {
@@ -129,6 +141,8 @@ public class CommandeClientServiceImpl implements CommandeClientService {
                     Collections.emptyList()
             );
         }
+
+        // Validation du DTO
         List<String> errors = CommandeClientValidator.validate(dto);
         if (!errors.isEmpty()) {
             log.error("CommandeClient not valid: {}", dto);
@@ -138,14 +152,31 @@ public class CommandeClientServiceImpl implements CommandeClientService {
                     errors
             );
         }
+
+        // Vérifier que la commande existe
         CommandeClient existing = commandeClientRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Aucune commande client avec l'ID " + id + " trouvée",
                         ErrorCodes.COMMANDE_CLIENT_NOT_FOUND
                 ));
+
+        // Vérifier que le client existe
+        Client client = clientRepository.findById(dto.getClientId())
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Aucun client avec l'ID " + dto.getClientId() + " n'a été trouvé dans la BDD"
+                ));
+
+        // Conversion du DTO en entité
         CommandeClient toSave = CommandeClientRequestDto.toEntity(dto);
+
+        // Conserver l'ID et les lignes de commande existantes
         toSave.setId(existing.getId());
+        toSave.setClient(client);
+        toSave.setLigneCommandeClients(existing.getLigneCommandeClients());
+
+        // Sauvegarde
         CommandeClient saved = commandeClientRepository.save(toSave);
+
         return CommandeClientResponseDto.fromEntity(saved);
     }
 

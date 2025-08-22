@@ -7,6 +7,7 @@ import com.loic.gestiondestock.service.CommandeClientService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -24,9 +25,17 @@ public class CommandeClientController implements CommandeClientApi {
     }
 
     @Override
-    public ResponseEntity<CommandeClientResponseDto> save(CommandeClientRequestDto commandeClientDto) {
+    public ResponseEntity<CommandeClientResponseDto> save(@RequestBody CommandeClientRequestDto commandeClientDto) {
         CommandeClientResponseDto savedCommande = commandeClientService.save(commandeClientDto);
         return ResponseEntity.ok(savedCommande);
+    }
+
+    @Override
+    public ResponseEntity<CommandeClientResponseDto> update(
+            @PathVariable("idCommandeClient") Integer idCommandeClient,
+            @RequestBody CommandeClientRequestDto commandeClientDto) {
+        CommandeClientResponseDto updatedCommande = commandeClientService.update(idCommandeClient, commandeClientDto);
+        return ResponseEntity.ok(updatedCommande);
     }
 
     @Override
@@ -48,10 +57,4 @@ public class CommandeClientController implements CommandeClientApi {
     public void delete(@PathVariable("idCommandeClient") Integer id) {
         commandeClientService.delete(id);
     }
-
-    @Override
-    public ResponseEntity<CommandeClientResponseDto> update(@PathVariable("idCommandeClient") Integer idCommandeClient, CommandeClientRequestDto commandeClientDto) {
-        CommandeClientResponseDto updatedCommande = commandeClientService.update(idCommandeClient, commandeClientDto);
-        return ResponseEntity.ok(updatedCommande);
-    }
-} 
+}

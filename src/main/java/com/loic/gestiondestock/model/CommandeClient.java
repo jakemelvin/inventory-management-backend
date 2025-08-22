@@ -30,7 +30,7 @@ public class CommandeClient extends AbstractEntity {
     @OneToMany(mappedBy = "commandeClient")
     private List<LigneCommandeClient> ligneCommandeClients;
 
-    //attribut ajouté dans toutes les classes/entités sauf entreprise et utilisateur pour faciliter la recherche des données
+
     @Column(name = "entreprise_id")
     private Integer entreprise_id;
 
