@@ -51,20 +51,21 @@ public class RolesServiceImpl implements RolesService {
                     errors
             );
         }
-        // 2. Unicité du roleName - permettre les doublons pour différentes entreprises
-        if (StringUtils.isNotBlank(dto.getRoleName()) && dto.getEntrepriseId() != null) {
-            // Vérifier s'il existe déjà un rôle avec le même nom pour la même entreprise
+        // 2. Unicité du roleName - permettre les doublons pour différents utilisateurs
+        if (StringUtils.isNotBlank(dto.getRoleName()) && dto.getUtilisateurId() != null && dto.getEntrepriseId() != null) {
+            // Vérifier s'il existe déjà un rôle avec le même nom pour le même utilisateur et la même entreprise
             boolean duplicateExists = rolesRepository.findAll().stream()
                     .anyMatch(existingRole -> 
                         dto.getRoleName().trim().equals(existingRole.getRoleName().name()) &&
+                        dto.getUtilisateurId().equals(existingRole.getUtilisateur() != null ? existingRole.getUtilisateur().getId() : null) &&
                         dto.getEntrepriseId().equals(existingRole.getEntreprise_id())
                     );
             
             if (duplicateExists) {
                 throw new InvalidEntityException(
-                        "Un rôle avec ce nom existe déjà pour cette entreprise",
+                        "Ce rôle existe déjà pour cet utilisateur dans cette entreprise",
                         ErrorCodes.ROLES_NOT_VALID,
-                        List.of("Doublon de roleName : " + dto.getRoleName() + " pour l'entreprise " + dto.getEntrepriseId())
+                        List.of("Doublon : " + dto.getRoleName() + " pour l'utilisateur " + dto.getUtilisateurId() + " dans l'entreprise " + dto.getEntrepriseId())
                 );
             }
         }
@@ -158,20 +159,21 @@ public class RolesServiceImpl implements RolesService {
                         ErrorCodes.ROLES_NOT_FOUND
                 ));
         
-        // Vérifier l'unicité du nom de rôle pour la mise à jour (exclure le rôle actuel)
-        if (StringUtils.isNotBlank(dto.getRoleName()) && dto.getEntrepriseId() != null) {
+        // Vérifier l'unicité pour la mise à jour (même utilisateur + même entreprise + même rôle)
+        if (StringUtils.isNotBlank(dto.getRoleName()) && dto.getUtilisateurId() != null && dto.getEntrepriseId() != null) {
             boolean duplicateExists = rolesRepository.findAll().stream()
                     .anyMatch(existingRole -> 
                         !existingRole.getId().equals(id) && // Exclure le rôle actuel
                         dto.getRoleName().trim().equals(existingRole.getRoleName().name()) &&
+                        dto.getUtilisateurId().equals(existingRole.getUtilisateur() != null ? existingRole.getUtilisateur().getId() : null) &&
                         dto.getEntrepriseId().equals(existingRole.getEntreprise_id())
                     );
             
             if (duplicateExists) {
                 throw new InvalidEntityException(
-                        "Un rôle avec ce nom existe déjà pour cette entreprise",
+                        "Ce rôle existe déjà pour cet utilisateur dans cette entreprise",
                         ErrorCodes.ROLES_NOT_VALID,
-                        List.of("Doublon de roleName : " + dto.getRoleName() + " pour l'entreprise " + dto.getEntrepriseId())
+                        List.of("Doublon : " + dto.getRoleName() + " pour l'utilisateur " + dto.getUtilisateurId() + " dans l'entreprise " + dto.getEntrepriseId())
                 );
             }
         }
