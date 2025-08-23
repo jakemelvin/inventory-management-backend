@@ -51,16 +51,22 @@ public class RolesServiceImpl implements RolesService {
                     errors
             );
         }
-        // 2. Unicité du roleName
-        if (StringUtils.isNotBlank(dto.getRoleName())) {
-            rolesRepository.findByRoleName(dto.getRoleName().trim())
-                    .ifPresent(existing -> {
-                        throw new InvalidEntityException(
-                                "Un rôle avec ce nom existe déjà",
-                                ErrorCodes.ROLES_NOT_VALID,
-                                List.of("Doublon de roleName : " + dto.getRoleName())
-                        );
-                    });
+        // 2. Unicité du roleName - permettre les doublons pour différentes entreprises
+        if (StringUtils.isNotBlank(dto.getRoleName()) && dto.getEntrepriseId() != null) {
+            // Vérifier s'il existe déjà un rôle avec le même nom pour la même entreprise
+            boolean duplicateExists = rolesRepository.findAll().stream()
+                    .anyMatch(existingRole -> 
+                        dto.getRoleName().trim().equals(existingRole.getRoleName().name()) &&
+                        dto.getEntrepriseId().equals(existingRole.getEntreprise_id())
+                    );
+            
+            if (duplicateExists) {
+                throw new InvalidEntityException(
+                        "Un rôle avec ce nom existe déjà pour cette entreprise",
+                        ErrorCodes.ROLES_NOT_VALID,
+                        List.of("Doublon de roleName : " + dto.getRoleName() + " pour l'entreprise " + dto.getEntrepriseId())
+                );
+            }
         }
         // 3. Persistance de l'entité Roles
         Roles entity = RolesRequestDto.toEntity(dto);
@@ -108,9 +114,22 @@ public class RolesServiceImpl implements RolesService {
     public void delete(Integer id) {
         if (id == null) {
             log.error("Roles ID is null");
-            return;
+            throw new InvalidEntityException(
+                    "L'ID du rôle ne peut pas être null",
+                    ErrorCodes.ROLES_NOT_VALID,
+                    Collections.emptyList()
+            );
         }
+        
+        // Vérifier si le rôle existe avant de le supprimer
+        rolesRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Aucun rôle avec l'ID " + id + " n'a été trouvé dans la BDD",
+                        ErrorCodes.ROLES_NOT_FOUND
+                ));
+        
         rolesRepository.deleteById(id);
+        log.info("Role with ID {} has been successfully deleted", id);
     }
 
     @Override
@@ -132,11 +151,30 @@ public class RolesServiceImpl implements RolesService {
                     errors
             );
         }
+        // Vérifier si le rôle existe et éviter les doublons lors de la mise à jour
         Roles existing = rolesRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Aucun rôle avec l'ID " + id + " n'a été trouvé dans la BDD",
                         ErrorCodes.ROLES_NOT_FOUND
                 ));
+        
+        // Vérifier l'unicité du nom de rôle pour la mise à jour (exclure le rôle actuel)
+        if (StringUtils.isNotBlank(dto.getRoleName()) && dto.getEntrepriseId() != null) {
+            boolean duplicateExists = rolesRepository.findAll().stream()
+                    .anyMatch(existingRole -> 
+                        !existingRole.getId().equals(id) && // Exclure le rôle actuel
+                        dto.getRoleName().trim().equals(existingRole.getRoleName().name()) &&
+                        dto.getEntrepriseId().equals(existingRole.getEntreprise_id())
+                    );
+            
+            if (duplicateExists) {
+                throw new InvalidEntityException(
+                        "Un rôle avec ce nom existe déjà pour cette entreprise",
+                        ErrorCodes.ROLES_NOT_VALID,
+                        List.of("Doublon de roleName : " + dto.getRoleName() + " pour l'entreprise " + dto.getEntrepriseId())
+                );
+            }
+        }
         Roles toSave = RolesRequestDto.toEntity(dto);
         toSave.setId(existing.getId());
         Roles saved = rolesRepository.save(toSave);
