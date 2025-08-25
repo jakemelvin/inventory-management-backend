@@ -13,7 +13,9 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Data
 @Builder
@@ -47,11 +49,19 @@ public class CommandeClientResponseDto {
                     .toLocalDate();
         }
 
+        // On convertit toutes les lignes de commande
+        List<LigneCommandeClientResponseDto> lignes = commandeClient.getLigneCommandeClients() != null ?
+                commandeClient.getLigneCommandeClients().stream()
+                        .map(LigneCommandeClientResponseDto::fromEntity)
+                        .collect(Collectors.toList())
+                : new ArrayList<>();
+
         return CommandeClientResponseDto.builder()
                 .id(commandeClient.getId())
                 .code(commandeClient.getCode())
                 .dateCommande(date)
                 .entrepriseId(commandeClient.getEntreprise_id())
+                .ligneCommandeClients(lignes)
                 .build();
     }
 }

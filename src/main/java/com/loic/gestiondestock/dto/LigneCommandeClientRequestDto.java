@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LigneCommandeClientRequestDto {
+    private Integer id;
     private Integer articleId;
     private BigDecimal quantite;
     private BigDecimal prixUnitaire;
@@ -27,4 +28,6 @@ public class LigneCommandeClientRequestDto {
         // L'association de l'article se fait dans le service à partir de l'id
         return ligne;
     }
-} 
+
+
+}
