@@ -49,6 +49,7 @@ public class LigneCommandeClientResponseDto {
                     .dateCommande(ligneCommandeClient.getCommandeClient().getDateCommande() != null ? 
                         ligneCommandeClient.getCommandeClient().getDateCommande().atZone(java.time.ZoneId.systemDefault()).toLocalDate() : null)
                     .entrepriseId(ligneCommandeClient.getCommandeClient().getEntreprise_id())
+                    .ligneCommandeClients(null) // Éviter la référence circulaire
                     .build();
         }
 

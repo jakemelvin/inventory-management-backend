@@ -167,11 +167,22 @@ public class CommandeClientServiceImpl implements CommandeClientService {
                         ErrorCodes.COMMANDE_CLIENT_NOT_FOUND
                 ));
 
-        // Vérifier que le client existe
-        Client client = clientRepository.findById(dto.getClientId())
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "Aucun client avec l'ID " + dto.getClientId() + " n'a été trouvé dans la BDD"
-                ));
+        // Vérifier que le client existe (si fourni, sinon conserver l'existant)
+        Client client = existing.getClient(); // Par défaut, conserver le client existant
+        if (dto.getClientId() != null) {
+            client = clientRepository.findById(dto.getClientId())
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Aucun client avec l'ID " + dto.getClientId() + " n'a été trouvé dans la BDD"
+                    ));
+        }
+
+        // Vérifier l'entreprise si fournie
+        if (dto.getEntrepriseId() != null) {
+            entrepriseRepository.findById(dto.getEntrepriseId())
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Aucune entreprise avec l'ID " + dto.getEntrepriseId() + " n'a été trouvé dans la BDD"
+                    ));
+        }
 
         // Conversion du DTO en entité
         CommandeClient toSave = CommandeClientRequestDto.toEntity(dto);
@@ -198,11 +209,28 @@ public class CommandeClientServiceImpl implements CommandeClientService {
             );
         }
 
+        // Vérifier que l'ID de commande du DTO correspond à celui du path
+        if (ligneDto.getCommandeClientId() != null && !ligneDto.getCommandeClientId().equals(commandeId)) {
+            throw new InvalidEntityException(
+                    "L'ID de commande dans le DTO (" + ligneDto.getCommandeClientId() + ") ne correspond pas à l'ID du path (" + commandeId + ")",
+                    ErrorCodes.LIGNE_COMMANDE_CLIENT_NOT_VALID,
+                    Collections.emptyList()
+            );
+        }
+
         CommandeClient cmd = commandeClientRepository.findById(commandeId)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Commande client non trouvée pour ID " + commandeId,
                         ErrorCodes.COMMANDE_CLIENT_NOT_FOUND
                 ));
+
+        // Vérifier l'entreprise si fournie
+        if (ligneDto.getEntrepriseId() != null) {
+            entrepriseRepository.findById(ligneDto.getEntrepriseId())
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Aucune entreprise avec l'ID " + ligneDto.getEntrepriseId() + " n'a été trouvé dans la BDD"
+                    ));
+        }
 
         // Charger l'article si spécifié
         Article article = null;
