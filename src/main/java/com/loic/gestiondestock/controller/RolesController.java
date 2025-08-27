@@ -40,8 +40,9 @@ public class RolesController implements RolesApi {
     }
 
     @Override
-    public void delete(@PathVariable("idRole") Integer id) {
+    public ResponseEntity<Void> delete(@PathVariable("idRole") Integer id) {
         rolesService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 
     @Override

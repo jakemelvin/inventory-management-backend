@@ -26,7 +26,7 @@ public interface RolesApi {
     List<RolesResponseDto> findAll();
 
     @DeleteMapping(value = "/delete/{idRole}")
-    void delete(@PathVariable("idRole") Integer id);
+    ResponseEntity<Void> delete(@PathVariable("idRole") Integer id);
 
     @Operation(summary = "Mettre à jour un rôle existant")
     @PutMapping(value = "/update/{idRole}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
