@@ -6,7 +6,9 @@ import com.loic.gestiondestock.exception.EntityNotFoundException;
 import com.loic.gestiondestock.exception.ErrorCodes;
 import com.loic.gestiondestock.exception.InvalidEntityException;
 import com.loic.gestiondestock.model.Roles;
+import com.loic.gestiondestock.model.security.Role;
 import com.loic.gestiondestock.repository.RolesRepository;
+import com.loic.gestiondestock.repository.UtilisateurRepository;
 import com.loic.gestiondestock.service.RolesService;
 import com.loic.gestiondestock.validator.RolesValidator;
 import io.micrometer.common.util.StringUtils;
@@ -24,10 +26,12 @@ import java.util.stream.Collectors;
 public class RolesServiceImpl implements RolesService {
 
     private final RolesRepository rolesRepository;
+    private final UtilisateurRepository utilisateurRepository;
 
     @Autowired
-    public RolesServiceImpl(RolesRepository rolesRepository) {
+    public RolesServiceImpl(RolesRepository rolesRepository, UtilisateurRepository utilisateurRepository) {
         this.rolesRepository = rolesRepository;
+        this.utilisateurRepository = utilisateurRepository;
     }
 
     @Override
@@ -71,6 +75,12 @@ public class RolesServiceImpl implements RolesService {
         }
         // 3. Persistance de l'entité Roles
         Roles entity = RolesRequestDto.toEntity(dto);
+
+        // Associer l'utilisateur si un ID est fourni
+        if (dto.getUtilisateurId() != null) {
+            utilisateurRepository.findById(dto.getUtilisateurId()).ifPresent(entity::setUtilisateur);
+        }
+
         Roles saved = rolesRepository.save(entity);
         // 4. Retour du DTO reconstruit
         return RolesResponseDto.fromEntity(saved);
@@ -96,12 +106,20 @@ public class RolesServiceImpl implements RolesService {
             log.error("RoleName is null or blank");
             return null;
         }
-        return rolesRepository.findByRoleName(roleName)
-                .map(RolesResponseDto::fromEntity)
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "Aucun rôle avec le nom \"" + roleName + "\" n'a été trouvé dans la BDD",
-                        ErrorCodes.ROLES_NOT_FOUND
-                ));
+        try {
+            Role roleEnum = Role.valueOf(roleName.toUpperCase());
+            return rolesRepository.findByRoleName(roleEnum)
+                    .map(RolesResponseDto::fromEntity)
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Aucun rôle avec le nom \"" + roleName + "\" n'a été trouvé dans la BDD",
+                            ErrorCodes.ROLES_NOT_FOUND
+                    ));
+        } catch (IllegalArgumentException e) {
+            throw new EntityNotFoundException(
+                    "Le rôle \"" + roleName + "\" n'existe pas",
+                    ErrorCodes.ROLES_NOT_FOUND
+            );
+        }
     }
 
     @Override
@@ -179,9 +197,13 @@ public class RolesServiceImpl implements RolesService {
         }
         Roles toSave = RolesRequestDto.toEntity(dto);
         toSave.setId(existing.getId());
+
+        // Associer l'utilisateur si un ID est fourni
+        if (dto.getUtilisateurId() != null) {
+            utilisateurRepository.findById(dto.getUtilisateurId()).ifPresent(toSave::setUtilisateur);
+        }
+
         Roles saved = rolesRepository.save(toSave);
         return RolesResponseDto.fromEntity(saved);
     }
 }
-
-
