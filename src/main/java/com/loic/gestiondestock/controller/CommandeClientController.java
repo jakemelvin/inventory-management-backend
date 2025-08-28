@@ -120,6 +120,25 @@ public class CommandeClientController implements CommandeClientApi {
     }
 
     @Operation(
+            summary = "Supprimer toutes les lignes d'une commande client",
+            description = "Cette méthode permet de supprimer toutes les lignes associées à une commande client."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Toutes les lignes supprimées avec succès",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = CommandeClientResponseDto.class))),
+            @ApiResponse(responseCode = "404", description = "Commande client introuvable pour l'ID fourni")
+    })
+    @DeleteMapping("/{commandeId}/lignes")
+    public ResponseEntity<CommandeClientResponseDto> removeAllLignes(
+            @Parameter(description = "ID de la commande client", required = true)
+            @PathVariable Integer commandeId
+    ) {
+        CommandeClientResponseDto response = commandeClientService.removeAllLignes(commandeId);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
             summary = "Lister toutes les lignes d’une commande client",
             description = "Cette méthode permet de récupérer toutes les lignes (articles, quantités, prix) associées à une commande client donnée."
     )
@@ -138,23 +157,6 @@ public class CommandeClientController implements CommandeClientApi {
         return ResponseEntity.ok(lignes);
     }
 
-    @Operation(
-            summary = "Supprimer toutes les lignes d'une commande client",
-            description = "Cette méthode permet de supprimer toutes les lignes associées à une commande client."
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Toutes les lignes supprimées avec succès",
-                    content = @Content(mediaType = "application/json",
-                            schema = @Schema(implementation = CommandeClientResponseDto.class))),
-            @ApiResponse(responseCode = "404", description = "Commande client introuvable pour l'ID fourni")
-    })
-    @DeleteMapping("/{commandeId}/lignes")
-    public ResponseEntity<CommandeClientResponseDto> removeAllLignes(
-            @Parameter(description = "ID de la commande client", required = true)
-            @PathVariable Integer commandeId
-    ) {
-        CommandeClientResponseDto response = commandeClientService.removeAllLignes(commandeId);
-        return ResponseEntity.ok(response);
-    }
+
 
 }
