@@ -19,7 +19,7 @@ public class RolesValidator {
             return errors;
         }
 
-        if (!StringUtils.hasLength(rolesDto.getRoleName())) {
+        if (rolesDto.getRoleName() == null || rolesDto.getRoleName().trim().isEmpty()) {
             errors.add("Veillez renseigner le nom du role");
         }
 
