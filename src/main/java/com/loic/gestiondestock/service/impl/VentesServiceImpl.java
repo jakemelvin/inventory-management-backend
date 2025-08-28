@@ -11,6 +11,7 @@ import com.loic.gestiondestock.model.Article;
 import com.loic.gestiondestock.model.LigneVente;
 import com.loic.gestiondestock.model.Ventes;
 import com.loic.gestiondestock.repository.ArticleRepository;
+import com.loic.gestiondestock.repository.CommandeClientRepository;
 import com.loic.gestiondestock.repository.LigneVenteRepository;
 import com.loic.gestiondestock.repository.VentesRepository;
 import com.loic.gestiondestock.service.VentesService;
@@ -36,7 +37,9 @@ public class VentesServiceImpl implements VentesService {
     private final LigneVenteRepository ligneVenteRepository;
 
     @Autowired
-    public VentesServiceImpl(VentesRepository ventesRepository, ArticleRepository articleRepository, LigneVenteRepository ligneVenteRepository) {
+    public VentesServiceImpl(VentesRepository ventesRepository,
+                             ArticleRepository articleRepository,
+                             LigneVenteRepository ligneVenteRepository) {
         this.ventesRepository = ventesRepository;
         this.articleRepository = articleRepository;
         this.ligneVenteRepository = ligneVenteRepository;
@@ -65,27 +68,7 @@ public class VentesServiceImpl implements VentesService {
             );
         }
 
-        // 2. Vérification des articles sur chaque ligne
-        List<String> articleErrors = new ArrayList<>();
-
-        dto.getLigneVentes().forEach(ligneVenteDto -> {
-            Optional<Article> article = articleRepository.findById(ligneVenteDto.getArticleId());
-            if (article.isEmpty()) {
-                articleErrors.add("L'article avec l'ID " + ligneVenteDto.getArticleId() + " n'a pas ete trouvé dans la BDD");
-            }
-        });
-
-        if (!articleErrors.isEmpty()) {
-            log.error("One or more articles were not found in the DB, {}", errors);
-            throw new InvalidEntityException("Une ou plusieurs articles n'ont pas été trouvés dans la BDD", ErrorCodes.ARTICLE_NOT_FOUND, articleErrors);
-        }
-        Ventes savedVentes = ventesRepository.save(VentesRequestDto.toEntity(dto));
-        dto.getLigneVentes().forEach(ligneVenteDto -> {
-            LigneVente ligneVente = LigneVenteRequestDto.toEntity(ligneVenteDto);
-            ligneVente.setVente(savedVentes);
-            ligneVenteRepository.save(ligneVente);
-        });
-        // 3. Unicité du code de vente
+        // 2. Vérification unicité du code
         if (StringUtils.isNotBlank(dto.getCode())) {
             ventesRepository.findVentesByCode(dto.getCode().trim())
                     .ifPresent(existing -> {
@@ -96,12 +79,29 @@ public class VentesServiceImpl implements VentesService {
                         );
                     });
         }
-        // 4. Persistance de l'entité Ventes
-        Ventes entity = VentesRequestDto.toEntity(dto);
-        Ventes saved = ventesRepository.save(entity);
 
-        // 5. Retour du DTO reconstruit
-        return VentesResponseDto.fromEntity(saved);
+        // 3. Vérification des articles pour chaque ligne
+        dto.getLigneVentes().forEach(ligneDto -> {
+            articleRepository.findById(ligneDto.getArticleId())
+                    .orElseThrow(() -> new InvalidEntityException(
+                            "L'article avec ID " + ligneDto.getArticleId() + " n'existe pas",
+                            ErrorCodes.ARTICLE_NOT_FOUND,
+                            List.of("Article introuvable : " + ligneDto.getArticleId())
+                    ));
+        });
+
+        // 4. Sauvegarde de la vente
+        Ventes ventes = ventesRepository.save(VentesRequestDto.toEntity(dto));
+
+        // 5. Sauvegarde des lignes
+        dto.getLigneVentes().forEach(ligneDto -> {
+            LigneVente ligne = LigneVenteRequestDto.toEntity(ligneDto);
+            ligne.setVente(ventes);
+            ligne.setArticle(articleRepository.findById(ligneDto.getArticleId()).get());
+            ligneVenteRepository.save(ligne);
+        });
+
+        return VentesResponseDto.fromEntity(ventes);
     }
 
     @Override
@@ -124,7 +124,7 @@ public class VentesServiceImpl implements VentesService {
             log.error("Ventes CODE is null or blank");
             return null;
         }
-        return ventesRepository.findVentesByCode(code)
+        return ventesRepository.findVentesByCode(code.trim())
                 .map(VentesResponseDto::fromEntity)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Aucune vente avec le CODE \"" + code + "\" n'a été trouvée dans la BDD",
@@ -145,10 +145,18 @@ public class VentesServiceImpl implements VentesService {
             log.error("Ventes ID is null");
             return;
         }
+        if (!ventesRepository.existsById(id)) {
+            throw new EntityNotFoundException(
+                    "Aucune vente avec l'ID " + id + " n'a été trouvée dans la BDD",
+                    ErrorCodes.VENTES_NOT_FOUND
+            );
+        }
+        ligneVenteRepository.deleteAllByVenteId(id); // supprime d’abord les lignes associées
         ventesRepository.deleteById(id);
     }
 
     @Override
+    @Transactional
     public VentesResponseDto update(Integer id, VentesRequestDto dto) {
         if (dto == null || id == null) {
             log.error("Ventes ou son ID ne peut pas être null");
@@ -158,23 +166,32 @@ public class VentesServiceImpl implements VentesService {
                     Collections.emptyList()
             );
         }
-        List<String> errors = VentesValidator.validate(dto);
-        if (!errors.isEmpty()) {
-            log.error("Ventes is not valid: {}", dto);
-            throw new InvalidEntityException(
-                    "La vente n'est pas valide",
-                    ErrorCodes.VENTES_NOT_VALID,
-                    errors
-            );
-        }
+
+        // Vérification existence vente
         Ventes existing = ventesRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Aucune vente avec l'ID " + id + " n'a été trouvée dans la BDD",
                         ErrorCodes.VENTES_NOT_FOUND
                 ));
-        Ventes toSave = VentesRequestDto.toEntity(dto);
-        toSave.setId(existing.getId());
-        Ventes saved = ventesRepository.save(toSave);
+
+        // Mise à jour des champs
+        existing.setCode(dto.getCode());
+        existing.setDateVente(dto.getDateVente());
+        existing.setCommentaire(dto.getCommentaire());
+        existing.setEntreprise_id(dto.getEntrepriseId());
+
+        // Mise à jour des lignes (simple stratégie : on supprime et on recrée)
+        ligneVenteRepository.deleteAllByVenteId(id);
+        dto.getLigneVentes().forEach(ligneDto -> {
+            LigneVente ligne = LigneVenteRequestDto.toEntity(ligneDto);
+            ligne.setVente(existing);
+            ligne.setArticle(articleRepository.findById(ligneDto.getArticleId()).get());
+            ligneVenteRepository.save(ligne);
+        });
+
+        Ventes saved = ventesRepository.save(existing);
         return VentesResponseDto.fromEntity(saved);
     }
+
+
 }
