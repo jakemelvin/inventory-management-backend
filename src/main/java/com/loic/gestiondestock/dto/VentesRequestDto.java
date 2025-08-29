@@ -17,7 +17,7 @@ public class VentesRequestDto {
     private Instant dateVente;
     private String commentaire;
     private Integer entrepriseId;
-    private List<LigneVenteRequestDto> ligneVentes;
+    private Integer commandeId;
 
     // Méthode utilitaire pour convertir en entité
     public static com.loic.gestiondestock.model.Ventes toEntity(VentesRequestDto dto) {
@@ -29,4 +29,5 @@ public class VentesRequestDto {
         ventes.setEntreprise_id(dto.getEntrepriseId());
         return ventes;
     }
-} 
+
+}

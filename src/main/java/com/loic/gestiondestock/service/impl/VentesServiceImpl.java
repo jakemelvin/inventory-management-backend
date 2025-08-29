@@ -8,6 +8,7 @@ import com.loic.gestiondestock.exception.EntityNotFoundException;
 import com.loic.gestiondestock.exception.ErrorCodes;
 import com.loic.gestiondestock.exception.InvalidEntityException;
 import com.loic.gestiondestock.model.Article;
+import com.loic.gestiondestock.model.CommandeClient;
 import com.loic.gestiondestock.model.LigneVente;
 import com.loic.gestiondestock.model.Ventes;
 import com.loic.gestiondestock.repository.ArticleRepository;
@@ -35,21 +36,24 @@ public class VentesServiceImpl implements VentesService {
     private final VentesRepository ventesRepository;
     private final ArticleRepository articleRepository;
     private final LigneVenteRepository ligneVenteRepository;
+    private final CommandeClientRepository commandeClientRepository;
 
     @Autowired
     public VentesServiceImpl(VentesRepository ventesRepository,
                              ArticleRepository articleRepository,
-                             LigneVenteRepository ligneVenteRepository) {
+                             LigneVenteRepository ligneVenteRepository, CommandeClientRepository commandeClientRepository) {
         this.ventesRepository = ventesRepository;
         this.articleRepository = articleRepository;
         this.ligneVenteRepository = ligneVenteRepository;
+        this.commandeClientRepository = commandeClientRepository;
     }
 
     @Override
     @Transactional
-    public VentesResponseDto save(VentesRequestDto dto) {
+    public VentesResponseDto save(VentesRequestDto dto, Integer commandeId) {
+
         if (dto == null) {
-            log.error("Ventes is null");
+            log.error("VentesRequestDto is null");
             throw new InvalidEntityException(
                     "La vente ne peut pas être null",
                     ErrorCodes.VENTES_NOT_VALID,
@@ -57,10 +61,26 @@ public class VentesServiceImpl implements VentesService {
             );
         }
 
-        // 1. Validation métier
+        if (commandeId == null) {
+            log.error("Commande ID is null");
+            throw new InvalidEntityException(
+                    "La commande associée à la vente est obligatoire",
+                    ErrorCodes.VENTES_NOT_VALID,
+                    Collections.emptyList()
+            );
+        }
+
+        // 1️⃣ Récupérer la commande
+        CommandeClient commande = commandeClientRepository.findById(commandeId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Aucune commande trouvée avec l'ID " + commandeId,
+                        ErrorCodes.COMMANDE_CLIENT_NOT_FOUND
+                ));
+
+        // 2️⃣ Validation simple de la vente
         List<String> errors = VentesValidator.validate(dto);
         if (!errors.isEmpty()) {
-            log.error("Ventes is not valid: {}", dto);
+            log.error("VentesRequestDto non valide: {}", dto);
             throw new InvalidEntityException(
                     "La vente n'est pas valide",
                     ErrorCodes.VENTES_NOT_VALID,
@@ -68,40 +88,29 @@ public class VentesServiceImpl implements VentesService {
             );
         }
 
-        // 2. Vérification unicité du code
-        if (StringUtils.isNotBlank(dto.getCode())) {
-            ventesRepository.findVentesByCode(dto.getCode().trim())
-                    .ifPresent(existing -> {
-                        throw new InvalidEntityException(
-                                "Une vente avec ce code existe déjà",
-                                ErrorCodes.VENTES_NOT_VALID,
-                                List.of("Doublon de code : " + dto.getCode())
-                        );
-                    });
-        }
+        // 3️⃣ Créer l'entité Ventes
+        Ventes vente = VentesRequestDto.toEntity(dto);
+        vente.setCommandeClient(commande);
 
-        // 3. Vérification des articles pour chaque ligne
-        dto.getLigneVentes().forEach(ligneDto -> {
-            articleRepository.findById(ligneDto.getArticleId())
-                    .orElseThrow(() -> new InvalidEntityException(
-                            "L'article avec ID " + ligneDto.getArticleId() + " n'existe pas",
-                            ErrorCodes.ARTICLE_NOT_FOUND,
-                            List.of("Article introuvable : " + ligneDto.getArticleId())
-                    ));
-        });
+        // 4️⃣ Copier les lignes de la commande vers la vente
+        List<LigneVente> lignes = commande.getLigneCommandeClients().stream()
+                .map(lc -> {
+                    LigneVente lv = new LigneVente();
+                    lv.setArticle(lc.getArticle());
+                    lv.setQuantite(lc.getQuantite());
+                    lv.setPrixUnitaire(lc.getPrixUnitaire());
+                    lv.setEntreprise_id(dto.getEntrepriseId());
+                    lv.setVente(vente);
+                    return lv;
+                }).collect(Collectors.toList());
 
-        // 4. Sauvegarde de la vente
-        Ventes ventes = ventesRepository.save(VentesRequestDto.toEntity(dto));
+        vente.setLigneVentes(lignes);
 
-        // 5. Sauvegarde des lignes
-        dto.getLigneVentes().forEach(ligneDto -> {
-            LigneVente ligne = LigneVenteRequestDto.toEntity(ligneDto);
-            ligne.setVente(ventes);
-            ligne.setArticle(articleRepository.findById(ligneDto.getArticleId()).get());
-            ligneVenteRepository.save(ligne);
-        });
+        // 5️⃣ Sauvegarder la vente (les lignes seront sauvegardées grâce au cascade si configuré)
+        Ventes savedVente = ventesRepository.save(vente);
 
-        return VentesResponseDto.fromEntity(ventes);
+        // 6️⃣ Retourner le DTO
+        return VentesResponseDto.fromEntity(savedVente);
     }
 
     @Override
@@ -180,14 +189,34 @@ public class VentesServiceImpl implements VentesService {
         existing.setCommentaire(dto.getCommentaire());
         existing.setEntreprise_id(dto.getEntrepriseId());
 
-        // Mise à jour des lignes (simple stratégie : on supprime et on recrée)
-        ligneVenteRepository.deleteAllByVenteId(id);
-        dto.getLigneVentes().forEach(ligneDto -> {
-            LigneVente ligne = LigneVenteRequestDto.toEntity(ligneDto);
-            ligne.setVente(existing);
-            ligne.setArticle(articleRepository.findById(ligneDto.getArticleId()).get());
-            ligneVenteRepository.save(ligne);
-        });
+        // Option : mettre à jour la commande si dto contient un nouveau commandeId
+        if (dto.getCommandeId() != null && (existing.getCommandeClient() == null ||
+                !existing.getCommandeClient().getId().equals(dto.getCommandeId()))) {
+
+            CommandeClient commande = commandeClientRepository.findById(dto.getCommandeId())
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Aucune commande trouvée avec l'ID " + dto.getCommandeId(),
+                            ErrorCodes.COMMANDE_CLIENT_NOT_FOUND
+                    ));
+
+            existing.setCommandeClient(commande);
+
+            // Supprimer les anciennes lignes et copier celles de la nouvelle commande
+            ligneVenteRepository.deleteAllByVenteId(existing.getId());
+
+            List<LigneVente> nouvellesLignes = commande.getLigneCommandeClients().stream()
+                    .map(lc -> {
+                        LigneVente lv = new LigneVente();
+                        lv.setArticle(lc.getArticle());
+                        lv.setQuantite(lc.getQuantite());
+                        lv.setPrixUnitaire(lc.getPrixUnitaire());
+                        lv.setEntreprise_id(dto.getEntrepriseId());
+                        lv.setVente(existing);
+                        return lv;
+                    }).collect(Collectors.toList());
+
+            existing.setLigneVentes(nouvellesLignes);
+        }
 
         Ventes saved = ventesRepository.save(existing);
         return VentesResponseDto.fromEntity(saved);
