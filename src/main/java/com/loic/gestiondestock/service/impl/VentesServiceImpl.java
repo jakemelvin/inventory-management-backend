@@ -149,6 +149,7 @@ public class VentesServiceImpl implements VentesService {
     }
 
     @Override
+    @Transactional
     public void delete(Integer id) {
         if (id == null) {
             log.error("Ventes ID is null");
