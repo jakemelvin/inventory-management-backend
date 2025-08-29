@@ -8,8 +8,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import static com.loic.gestiondestock.utils.Constants.APP_ROOT;
+
 @RestController
-@RequestMapping("/auth")
+@RequestMapping(APP_ROOT + "/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
