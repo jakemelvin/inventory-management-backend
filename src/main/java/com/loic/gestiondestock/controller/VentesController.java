@@ -63,7 +63,7 @@ public class VentesController implements VentesApi {
     }
 
     @Override
-    public ResponseEntity<VentesResponseDto> update(@PathVariable("idVente") Integer idVente, VentesRequestDto ventesDto) {
+    public ResponseEntity<VentesResponseDto> update(@PathVariable("idVente") Integer idVente, @RequestBody VentesRequestDto ventesDto) {
         VentesResponseDto updatedVente = ventesService.update(idVente, ventesDto);
         return ResponseEntity.ok(updatedVente);
     }

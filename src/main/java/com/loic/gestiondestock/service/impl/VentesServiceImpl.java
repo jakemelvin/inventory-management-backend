@@ -167,6 +167,7 @@ public class VentesServiceImpl implements VentesService {
     @Override
     @Transactional
     public VentesResponseDto update(Integer id, VentesRequestDto dto) {
+        log.info("Update vente - ID: {}, DTO: {}", id, dto);
         if (dto == null || id == null) {
             log.error("Ventes ou son ID ne peut pas être null");
             throw new InvalidEntityException(
@@ -183,28 +184,46 @@ public class VentesServiceImpl implements VentesService {
                         ErrorCodes.VENTES_NOT_FOUND
                 ));
 
+        // Validation basique pour update
+        log.info("Code reçu: '{}'", dto.getCode());
+        if (dto.getCode() == null || dto.getCode().trim().isEmpty()) {
+            log.error("Code invalide - null: {}, empty: {}", dto.getCode() == null, dto.getCode() != null && dto.getCode().trim().isEmpty());
+            throw new InvalidEntityException(
+                    "Le code de la vente est obligatoire",
+                    ErrorCodes.VENTES_NOT_VALID,
+                    List.of("Veillez renseigner le code de la vente")
+            );
+        }
+
         // Mise à jour des champs
         existing.setCode(dto.getCode());
         existing.setDateVente(dto.getDateVente());
         existing.setCommentaire(dto.getCommentaire());
         existing.setEntreprise_id(dto.getEntrepriseId());
 
-        // Option : mettre à jour la commande si dto contient un nouveau commandeId
-        if (dto.getCommandeId() != null && (existing.getCommandeClient() == null ||
-                !existing.getCommandeClient().getId().equals(dto.getCommandeId()))) {
-
+        // Association de la commande si elle est fournie
+        if (dto.getCommandeId() != null) {
             CommandeClient commande = commandeClientRepository.findById(dto.getCommandeId())
                     .orElseThrow(() -> new EntityNotFoundException(
-                            "Aucune commande trouvée avec l'ID " + dto.getCommandeId(),
+                            "Aucune commande avec l'ID " + dto.getCommandeId() + " n'a été trouvée dans la BDD",
                             ErrorCodes.COMMANDE_CLIENT_NOT_FOUND
                     ));
-
             existing.setCommandeClient(commande);
+        }
 
-            // Supprimer les anciennes lignes et copier celles de la nouvelle commande
-            ligneVenteRepository.deleteAllByVenteId(existing.getId());
-
-            List<LigneVente> nouvellesLignes = commande.getLigneCommandeClients().stream()
+        // Si commandeId est fourni, copier les lignes de la commande
+        if (dto.getCommandeId() != null && !dto.getCommandeId().equals(existing.getCommandeClient().getId())) {
+            // Supprimer les anciennes lignes
+            ligneVenteRepository.deleteAllByVenteId(id);
+            
+            // Copier les lignes de la nouvelle commande
+            CommandeClient nouvelleCommande = commandeClientRepository.findById(dto.getCommandeId())
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Aucune commande avec l'ID " + dto.getCommandeId() + " n'a été trouvée dans la BDD",
+                            ErrorCodes.COMMANDE_CLIENT_NOT_FOUND
+                    ));
+            
+            List<LigneVente> nouvelles = nouvelleCommande.getLigneCommandeClients().stream()
                     .map(lc -> {
                         LigneVente lv = new LigneVente();
                         lv.setArticle(lc.getArticle());
@@ -214,12 +233,19 @@ public class VentesServiceImpl implements VentesService {
                         lv.setVente(existing);
                         return lv;
                     }).collect(Collectors.toList());
-
-            existing.setLigneVentes(nouvellesLignes);
+            
+            existing.setLigneVentes(nouvelles);
         }
 
+        // Sauvegarde finale
         Ventes saved = ventesRepository.save(existing);
-        return VentesResponseDto.fromEntity(saved);
+
+        // Re-fetch pour s'assurer d'avoir les données à jour
+        Ventes refreshed = ventesRepository.findById(saved.getId())
+                .orElse(saved);
+
+        // Retour du DTO bien rempli
+        return VentesResponseDto.fromEntity(refreshed);
     }
 
 
