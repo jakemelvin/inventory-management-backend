@@ -4,14 +4,17 @@ import com.loic.gestiondestock.controller.api.CommandeFournisseurApi;
 import com.loic.gestiondestock.dto.CommandeFournisseurRequestDto;
 import com.loic.gestiondestock.dto.CommandeFournisseurResponseDto;
 import com.loic.gestiondestock.service.CommandeFournisseurService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+@Slf4j
 @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ENTREPRISE')")
 @RestController
 public class CommandeFournisseurController implements CommandeFournisseurApi {
@@ -24,7 +27,9 @@ public class CommandeFournisseurController implements CommandeFournisseurApi {
     }
 
     @Override
-    public ResponseEntity<CommandeFournisseurResponseDto> save(CommandeFournisseurRequestDto commandeFournisseurDto) {
+    public ResponseEntity<CommandeFournisseurResponseDto> save(@RequestBody CommandeFournisseurRequestDto commandeFournisseurDto) {
+        
+        
         CommandeFournisseurResponseDto savedCommande = commandeFournisseurService.save(commandeFournisseurDto);
         return ResponseEntity.ok(savedCommande);
     }
@@ -50,7 +55,7 @@ public class CommandeFournisseurController implements CommandeFournisseurApi {
     }
 
     @Override
-    public ResponseEntity<CommandeFournisseurResponseDto> update(@PathVariable("idCommandeFournisseur") Integer idCommandeFournisseur, CommandeFournisseurRequestDto commandeFournisseurDto) {
+    public ResponseEntity<CommandeFournisseurResponseDto> update(@PathVariable("idCommandeFournisseur") Integer idCommandeFournisseur, @RequestBody CommandeFournisseurRequestDto commandeFournisseurDto) {
         CommandeFournisseurResponseDto updatedCommande = commandeFournisseurService.update(idCommandeFournisseur, commandeFournisseurDto);
         return ResponseEntity.ok(updatedCommande);
     }
