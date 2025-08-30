@@ -65,7 +65,12 @@ public class CommandeFournisseurServiceImpl implements CommandeFournisseurServic
         if (dto.getFournisseurId() == null || fournisseurRepository.findById(dto.getFournisseurId()).isEmpty()) {
             throw new EntityNotFoundException("Aucun fournisseur avec l'ID " + dto.getFournisseurId() + " n'a été trouvé dans la BDD");
         }
-        CommandeFournisseur savedCommande = commandeFournisseurRepository.save(CommandeFournisseurRequestDto.toEntity(dto));
+        
+        CommandeFournisseur commandeFournisseur = CommandeFournisseurRequestDto.toEntity(dto);
+        // Set the fournisseur entity
+        commandeFournisseur.setFournisseur(fournisseurRepository.findById(dto.getFournisseurId()).get());
+        
+        CommandeFournisseur savedCommande = commandeFournisseurRepository.save(commandeFournisseur);
         return CommandeFournisseurResponseDto.fromEntity(savedCommande);
     }
 
@@ -141,6 +146,10 @@ public class CommandeFournisseurServiceImpl implements CommandeFournisseurServic
                 ));
         CommandeFournisseur toSave = CommandeFournisseurRequestDto.toEntity(dto);
         toSave.setId(existing.getId());
+        if (dto.getFournisseurId() != null) {
+            toSave.setFournisseur(fournisseurRepository.findById(dto.getFournisseurId())
+                .orElseThrow(() -> new EntityNotFoundException("Aucun fournisseur avec l'ID " + dto.getFournisseurId() + " n'a été trouvé dans la BDD")));
+        }
         CommandeFournisseur saved = commandeFournisseurRepository.save(toSave);
         return CommandeFournisseurResponseDto.fromEntity(saved);
     }

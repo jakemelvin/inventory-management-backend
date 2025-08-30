@@ -28,6 +28,8 @@ public class CommandeFournisseurResponseDto {
                 .id(commandeFournisseur.getId())
                 .code(commandeFournisseur.getCode())
                 .dateCommande(commandeFournisseur.getDateCommande())
+                .fournisseur(commandeFournisseur.getFournisseur() != null ? 
+                    FournisseurResponseDto.fromEntity(commandeFournisseur.getFournisseur()) : null)
                 .entrepriseId(commandeFournisseur.getEntreprise_id())
                 .build();
     }
